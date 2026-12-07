@@ -37,13 +37,37 @@ def run_qmk_json2c(keymap_json_path: Path) -> str:
     return result.stdout
 
 
+def list_available_sources(script_dir: Path) -> str:
+    candidates: list[str] = []
+    for name in ("keymap.c", "keymap.json"):
+        candidate = script_dir / name
+        if candidate.exists():
+            candidates.append(str(candidate))
+    for candidate in sorted(script_dir.glob("*.c")):
+        candidate_str = str(candidate)
+        if candidate_str not in candidates:
+            candidates.append(candidate_str)
+    if not candidates:
+        return "none"
+    return ", ".join(candidates)
+
+
 def resolve_keymap_source(script_dir: Path, keymap_arg: Path | None) -> tuple[Path, str, Path | None]:
     if keymap_arg is not None:
-        if not keymap_arg.exists():
-            raise SystemExit(f"Keymap source not found: {keymap_arg}")
-        if keymap_arg.suffix.lower() == ".json":
-            return keymap_arg, run_qmk_json2c(keymap_arg), keymap_arg
-        return keymap_arg, read_text(keymap_arg), None
+        candidate = keymap_arg
+        if not candidate.exists() and not candidate.is_absolute():
+            script_relative = script_dir / candidate
+            if script_relative.exists():
+                candidate = script_relative
+        if not candidate.exists():
+            available = list_available_sources(script_dir)
+            raise SystemExit(
+                f"Keymap source not found: {keymap_arg}\n"
+                f"Available sources in {script_dir}: {available}"
+            )
+        if candidate.suffix.lower() == ".json":
+            return candidate, run_qmk_json2c(candidate), candidate
+        return candidate, read_text(candidate), None
 
     keymap_c = script_dir / "keymap.c"
     if keymap_c.exists():
@@ -227,45 +251,69 @@ def resolve_title(keymap_json_data: dict | None, layout_sources: list[Path]) -> 
 
 KEYCODE_LABELS = {
     "APP": "Menu",
+    "AMPR": "&",
+    "ASTR": "*",
+    "AT": "@",
     "BSPC": "Backspace",
     "BSLS": "\\",
     "CAPS": "Caps Lock",
+    "COLN": ":",
     "COMM": ",",
     "DEL": "Delete",
+    "DLR": "$",
     "DOT": ".",
     "DOWN": "Down",
+    "DQUO": "\"",
     "END": "End",
     "ENT": "Enter",
     "EQL": "=",
     "ESC": "Esc",
+    "EXLM": "!",
     "GRV": "`",
+    "GT": ">",
+    "HASH": "#",
     "HOME": "Home",
     "INS": "Insert",
+    "LCBR": "{",
+    "LT": "<",
     "LBRC": "[",
     "LALT": "Left Alt",
     "LCTL": "Left Ctrl",
     "LEFT": "Left",
     "LGUI": "Left GUI",
+    "LPRN": "(",
     "LSFT": "Left Shift",
     "MINS": "-",
     "MUTE": "Mute",
     "NUM": "Num Lock",
     "PAUS": "Pause",
+    "PAST": "*",
+    "PEQL": "=",
+    "PERC": "%",
     "PGDN": "Page Down",
     "PGUP": "Page Up",
+    "PIPE": "|",
+    "PLUS": "+",
+    "PMNS": "-",
+    "PPLS": "+",
     "PSCR": "Print Screen",
+    "PSLS": "/",
     "QUOT": "'",
     "RALT": "Right Alt",
+    "RCBR": "}",
     "RBRC": "]",
     "RCTL": "Right Ctrl",
     "RGHT": "Right",
     "RGUI": "Right GUI",
+    "RPRN": ")",
     "RSFT": "Right Shift",
     "SCRL": "Scroll Lock",
     "SCLN": ";",
     "SLSH": "/",
     "SPC": "Space",
     "TAB": "Tab",
+    "TILD": "~",
+    "UNDS": "_",
     "UP": "Up",
     "VOLD": "Volume Down",
     "VOLU": "Volume Up",
@@ -273,10 +321,76 @@ KEYCODE_LABELS = {
 
 
 def human_label(alias: str) -> str:
+    def split_top_level_args(args_text: str) -> list[str]:
+        parts: list[str] = []
+        buf: list[str] = []
+        depth = 0
+        for ch in args_text:
+            if ch == "(":
+                depth += 1
+                buf.append(ch)
+                continue
+            if ch == ")":
+                depth -= 1
+                buf.append(ch)
+                continue
+            if ch == "," and depth == 0:
+                token = "".join(buf).strip()
+                if token:
+                    parts.append(token)
+                buf = []
+                continue
+            buf.append(ch)
+        tail = "".join(buf).strip()
+        if tail:
+            parts.append(tail)
+        return parts
+
+    def extract_tap_key(expr: str) -> str | None:
+        match = re.match(r"^([A-Za-z0-9_]+)\((.*)\)$", expr.strip())
+        if not match:
+            return None
+        fn = match.group(1).strip()
+        args = split_top_level_args(match.group(2).strip())
+        if not args:
+            return None
+        if fn.endswith("_T"):
+            return args[0]
+        if fn in {"LT", "MT"} and len(args) >= 2:
+            return args[1]
+        if fn in {
+            "LCTL",
+            "LSFT",
+            "LALT",
+            "LGUI",
+            "RCTL",
+            "RSFT",
+            "RALT",
+            "RGUI",
+            "C",
+            "S",
+            "A",
+            "G",
+            "HYPR",
+            "MEH",
+            "LCA",
+            "LSA",
+            "RSA",
+            "RCS",
+        }:
+            return args[0]
+        return None
+
     if alias in {"KC_TRNS", "_______"}:
         return ""
     if alias in {"KC_NO", "XXXXXXX"}:
         return "No Key"
+    tap_key = extract_tap_key(alias)
+    if tap_key:
+        return human_label(tap_key)
+    osm_mod_match = re.match(r"^OSM\s*\(\s*MOD_([A-Za-z0-9_]+)\s*\)$", alias)
+    if osm_mod_match:
+        return human_label(f"KC_{osm_mod_match.group(1)}")
     if alias.startswith("KC_"):
         key = alias[3:]
         if len(key) == 1 and key.isalnum():

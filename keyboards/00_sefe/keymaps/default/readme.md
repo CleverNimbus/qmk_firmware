@@ -130,4 +130,4 @@ Generate a layer preview page with:
 python3 generate_layout_html.py
 ```
 
-By default the script uses `keymap.json` and runs `qmk json2c` internally before rendering.
+By default the script auto-detects `keymap.c` first, then `keymap.json` if `keymap.c` is not present.
