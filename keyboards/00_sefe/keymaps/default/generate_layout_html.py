@@ -143,12 +143,6 @@ def split_keys(args_body: str) -> list[str]:
     return tokens
 
 
-def normalize_layer_name(layer_name: str) -> str:
-    if layer_name.startswith("_"):
-        return layer_name[1:]
-    return layer_name
-
-
 def extract_layer_target(expression: str) -> str | None:
     expr = expression.strip()
     direct_patterns = [
@@ -168,17 +162,35 @@ def parse_layer_key_macros(source: str) -> dict[str, str]:
     define_pattern = re.compile(r"^\s*#define\s+([A-Za-z_][A-Za-z0-9_]*)\s+(.+?)\s*$", re.MULTILINE)
     for match in define_pattern.finditer(source):
         alias = match.group(1).strip()
-        expansion = match.group(2).strip()
-        target = extract_layer_target(expansion)
-        if target:
-            mapping[alias] = target
+        mapping[alias] = match.group(2).strip()
     return mapping
 
 
-def layer_target_for_key(key: str, layer_macro_targets: dict[str, str]) -> str | None:
-    if key in layer_macro_targets:
-        return layer_macro_targets[key]
-    return extract_layer_target(key)
+def resolve_alias(alias: str, layer_macro_targets: dict[str, str]) -> str:
+    seen: set[str] = set()
+    while alias in layer_macro_targets and alias not in seen:
+        seen.add(alias)
+        alias = layer_macro_targets[alias].strip()
+    return alias
+
+
+def layer_target_for_key(key: str, layer_macro_targets: dict[str, str], layer_names: set[str]) -> str | None:
+    key = key.strip()
+    candidates: list[str] = []
+    call_match = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)$", key)
+    if call_match and call_match.group(1) in {"MO", "TO", "TG", "DF", "OSL", "LM", "LT", "TT", "OLSW"}:
+        args = split_keys(call_match.group(2))
+        if args:
+            candidates.append(resolve_alias(args[0].strip(), layer_macro_targets))
+    candidates.append(resolve_alias(key, layer_macro_targets))
+    layer_stems = {name.lstrip("_") for name in layer_names}
+    for candidate in candidates:
+        target = extract_layer_target(candidate)
+        if target and (target in layer_names or target.lstrip("_") in layer_stems):
+            return target
+        if candidate in layer_names or candidate.lstrip("_") in layer_stems:
+            return candidate
+    return None
 
 
 def find_repo_root(start_dir: Path) -> Path | None:
@@ -257,6 +269,7 @@ KEYCODE_LABELS = {
     "BSPC": "Backspace",
     "BSLS": "\\",
     "CAPS": "Caps Lock",
+    "CIRC": "^",
     "COLN": ":",
     "COMM": ",",
     "DEL": "Delete",
@@ -298,6 +311,9 @@ KEYCODE_LABELS = {
     "PPLS": "+",
     "PSCR": "Print Screen",
     "PSLS": "/",
+    "QK_BOOT": "Bootloader Reset",
+    "QUES": "?",
+    "CAPS": "Caps Lock",
     "QUOT": "'",
     "RALT": "Right Alt",
     "RCBR": "}",
@@ -308,8 +324,8 @@ KEYCODE_LABELS = {
     "RPRN": ")",
     "RSFT": "Right Shift",
     "SCRL": "Scroll Lock",
-    "SCLN": ";",
-    "SLSH": "/",
+    "SCLN": "ñ",
+    "SLSH": "-",
     "SPC": "Space",
     "TAB": "Tab",
     "TILD": "~",
@@ -317,77 +333,101 @@ KEYCODE_LABELS = {
     "UP": "Up",
     "VOLD": "Volume Down",
     "VOLU": "Volume Up",
+    "MS_BTN1": "Mouse Left Click",
+    "MS_BTN2": "Mouse Right Click",
+    "MS_BTN3": "Mouse Middle Click",
+    "MS_LEFT": "Mouse Left",
+    "MS_RGHT": "Mouse Right",
+    "MS_UP": "Mouse Up",
+    "MS_DOWN": "Mouse Down",
+    "MS_WHLL": "Wheel Left",
+    "MS_WHLR": "Wheel Right",
+    "MS_WHLU": "Wheel Up",
+    "MS_WHLD": "Wheel Down",
+    "P0": "Numpad 0",
+    "P1": "Numpad 1",
+}
+
+
+def extract_tap_key(expr: str) -> str | None:
+    match = re.match(r"^([A-Za-z0-9_]+)\((.*)\)$", expr.strip())
+    if not match:
+        return None
+    fn = match.group(1).strip()
+    args = split_keys(match.group(2).strip())
+    if not args:
+        return None
+    if fn.endswith("_T"):
+        return args[0]
+    if fn in {"LT", "MT", "TT"} and len(args) >= 2:
+        return args[1]
+    return None
+
+
+ES_OUTPUT_LABELS = {
+    # Output characters for QMK keymap_spanish.h codes (es-ES host layout)
+    "ES_MORD": "º", "ES_QUOT": "'", "ES_IEXL": "¡", "ES_GRV": "` (dead)",
+    "ES_PLUS": "+", "ES_NTIL": "ñ", "ES_ACUT": "´ (dead)", "ES_LABK": "<",
+    "ES_FORD": "ª", "ES_EXLM": "!", "ES_DQUO": '"', "ES_BULT": "·",
+    "ES_DLR": "$", "ES_PERC": "%", "ES_AMPR": "&", "ES_SLSH": "/", "ES_LPRN": "(",
+    "ES_RPRN": ")", "ES_EQL": "=", "ES_QUES": "?", "ES_IQUE": "¿",
+    "ES_CIRC": "^ (dead)", "ES_ASTR": "*", "ES_DIAE": "¨ (dead)", "ES_RABK": ">",
+    "ES_SCLN": ";", "ES_COLN": ":", "ES_UNDS": "_", "ES_BSLS": "\\",
+    "ES_PIPE": "|", "ES_AT": "@", "ES_HASH": "#", "ES_TILD": "~ (dead)",
+    "ES_EURO": "€", "ES_NOT": "¬", "ES_LBRC": "[", "ES_RBRC": "]",
+    "ES_LCBR": "{", "ES_RCBR": "}", "ES_MINS": "-", "ES_COMM": ",", "ES_DOT": ".",
+    "ES_CCED": "ç",
+}
+
+MOD_NAMES = {    "LCTL": "Ctrl",
+    "LSFT": "Shift",
+    "LALT": "Alt",
+    "LGUI": "GUI",
+    "RCTL": "Ctrl",
+    "RSFT": "Shift",
+    "RALT": "Alt",
+    "RGUI": "GUI",
+    "C": "Ctrl",
+    "S": "Shift",
+    "A": "Alt",
+    "G": "GUI",
+    "HYPR": "Hyper",
+    "MEH": "Meh",
+    "LCA": "Ctrl+Alt",
+    "LSA": "Shift+Alt",
+    "RSA": "Shift+Alt",
+    "RCS": "Ctrl+Shift",
 }
 
 
 def human_label(alias: str) -> str:
-    def split_top_level_args(args_text: str) -> list[str]:
-        parts: list[str] = []
-        buf: list[str] = []
-        depth = 0
-        for ch in args_text:
-            if ch == "(":
-                depth += 1
-                buf.append(ch)
-                continue
-            if ch == ")":
-                depth -= 1
-                buf.append(ch)
-                continue
-            if ch == "," and depth == 0:
-                token = "".join(buf).strip()
-                if token:
-                    parts.append(token)
-                buf = []
-                continue
-            buf.append(ch)
-        tail = "".join(buf).strip()
-        if tail:
-            parts.append(tail)
-        return parts
-
-    def extract_tap_key(expr: str) -> str | None:
-        match = re.match(r"^([A-Za-z0-9_]+)\((.*)\)$", expr.strip())
-        if not match:
-            return None
-        fn = match.group(1).strip()
-        args = split_top_level_args(match.group(2).strip())
-        if not args:
-            return None
-        if fn.endswith("_T"):
-            return args[0]
-        if fn in {"LT", "MT"} and len(args) >= 2:
-            return args[1]
-        if fn in {
-            "LCTL",
-            "LSFT",
-            "LALT",
-            "LGUI",
-            "RCTL",
-            "RSFT",
-            "RALT",
-            "RGUI",
-            "C",
-            "S",
-            "A",
-            "G",
-            "HYPR",
-            "MEH",
-            "LCA",
-            "LSA",
-            "RSA",
-            "RCS",
-        }:
-            return args[0]
-        return None
-
+    # Output labels assume an es-ES host layout (keycodes remapped accordingly)
     if alias in {"KC_TRNS", "_______"}:
         return ""
     if alias in {"KC_NO", "XXXXXXX"}:
         return "No Key"
+    if alias in KEYCODE_LABELS:
+        return KEYCODE_LABELS[alias]
+    if alias.startswith("ES_"):
+        return ES_OUTPUT_LABELS.get(alias, alias[3:].replace("_", " "))
+    tap_hold_match = re.match(r"^([A-Z]+)_T\s*\(\s*([A-Za-z0-9_]+)\s*\)$", alias)
+    if tap_hold_match and tap_hold_match.group(1) in MOD_NAMES:
+        tap_hold_mod = MOD_NAMES[tap_hold_match.group(1)]
+        return human_label(tap_hold_match.group(2)) + f"|{tap_hold_mod}"
     tap_key = extract_tap_key(alias)
     if tap_key:
         return human_label(tap_key)
+    mod_match = re.match(
+        r"^(" + "|".join(MOD_NAMES) + r")\s*\((.*)\)$", alias
+    )
+    if mod_match:
+        inner = human_label(mod_match.group(2))
+        for side in ("Left ", "Right "):
+            inner = inner.replace(side, "")
+        return "+".join([*MOD_NAMES[mod_match.group(1)].split("+"), inner])
+    df_match = re.match(r"^DF\s*\(\s*([A-Za-z0-9_]+)\s*\)$", alias)
+    if df_match:
+        return f"Default: {df_match.group(1).lstrip('_')}"
     osm_mod_match = re.match(r"^OSM\s*\(\s*MOD_([A-Za-z0-9_]+)\s*\)$", alias)
     if osm_mod_match:
         return human_label(f"KC_{osm_mod_match.group(1)}")
@@ -405,10 +445,13 @@ def human_label(alias: str) -> str:
     return alias.replace("_", " ")
 
 
+def is_hold_switch(key: str) -> bool:
+    return not re.match(r"^(DF|TO|TG)\s*\(", key)
+
+
 def build_html(layers: list[dict], title: str) -> str:
     incoming_by_layer: dict[str, dict[tuple[int, int], list[tuple[str, str]]]] = {}
     for source_layer in layers:
-        source_name = normalize_layer_name(source_layer["name"])
         targets_by_index = source_layer.get("targets_by_index", [])
         for key, pos, target in zip(
             source_layer["keys"], source_layer["positions"], targets_by_index
@@ -417,38 +460,56 @@ def build_html(layers: list[dict], title: str) -> str:
                 continue
             layer_positions = incoming_by_layer.setdefault(target, {})
             coord = (int(pos["x"]), int(pos["y"]))
-            layer_positions.setdefault(coord, []).append((source_name, key))
+            layer_positions.setdefault(coord, []).append((source_layer["name"], key))
 
     max_x = max(pos["x"] for layer in layers for pos in layer["positions"]) + 1
     max_y = max(pos["y"] for layer in layers for pos in layer["positions"]) + 1
 
+    base_labels = [human_label(key) for key in layers[0]["keys"]] if layers else []
     layer_sections = []
     for i, layer in enumerate(layers):
-        layer_name_normalized = normalize_layer_name(layer["name"])
-        incoming_positions = incoming_by_layer.get(layer_name_normalized, {})
+        layer_name = layer["name"]
+        incoming_positions = incoming_by_layer.get(layer_name, {})
         targets_by_index = layer.get("targets_by_index", [])
         keys = []
         layer_switches: list[str] = []
         hold_switches: list[str] = []
+        switch_switches: list[str] = []
         seen_holds: set[tuple[str, str]] = set()
         for idx, (key, pos) in enumerate(zip(layer["keys"], layer["positions"])):
             alias_label = html.escape(key)
-            real_label = html.escape(human_label(key))
+            real_label = human_label(key)
+            if key in {"KC_TRNS", "_______"} and idx < len(base_labels):
+                real_label = f"{base_labels[idx]} ↵" if base_labels[idx] else ""
+            label_plain = re.sub(r"\|([A-Za-z+]+)", r" (\1)", real_label)
+            mod_marker = re.match(r"^(.+)\|([A-Za-z+]+)( ↵)?$", real_label)
+            if mod_marker:
+                real_label = (
+                    html.escape(mod_marker.group(1))
+                    + ' <span class="hold-mod">'
+                    + html.escape(mod_marker.group(2))
+                    + "</span>"
+                    + (mod_marker.group(3) or "")
+                )
+            else:
+                real_label = html.escape(real_label)
             target_layer = None
             if idx < len(targets_by_index):
                 target_layer = targets_by_index[idx]
             if target_layer is None:
                 target_layer = layer["targets"].get(key)
             incoming_sources = incoming_positions.get((int(pos["x"]), int(pos["y"])), [])
+            hold_sources = [s for s in incoming_sources if is_hold_switch(s[1])]
+            switch_sources = [s for s in incoming_sources if not is_hold_switch(s[1])]
             classes = ["key"]
             if key in {"KC_TRNS", "_______"}:
                 classes.append("transparent-key")
             if target_layer:
                 classes.append("layer-key")
-            if incoming_sources:
+            if hold_sources:
                 classes.append("hold-layer-key")
             class_attr = " ".join(classes)
-            attrs = [f'data-alias="{alias_label}"', f'data-real="{real_label}"']
+            attrs = [f'data-alias="{alias_label}"', f'data-real="{html.escape(label_plain)}"']
             title_parts = []
             if target_layer:
                 attrs.append(f'data-target-layer="{html.escape(target_layer)}"')
@@ -457,8 +518,8 @@ def build_html(layers: list[dict], title: str) -> str:
                 layer_switches.append(
                     f"<li><code>{alias_label}</code> activates <strong>{html.escape(target_layer)}</strong></li>"
                 )
-            if incoming_sources:
-                for source_layer_name, source_key in incoming_sources:
+            if hold_sources:
+                for source_layer_name, source_key in hold_sources:
                     hold_key = (source_layer_name, source_key)
                     if hold_key not in seen_holds:
                         seen_holds.add(hold_key)
@@ -469,12 +530,25 @@ def build_html(layers: list[dict], title: str) -> str:
                             + html.escape(source_layer_name)
                             + "</strong> holds this layer</li>"
                         )
-                hold_desc = ", ".join(
-                    f"{source_key} ({source_layer_name})"
-                    for source_layer_name, source_key in incoming_sources
-                )
-                attrs.append(f'data-hold-keys="{html.escape(hold_desc)}"')
-                title_parts.append(f"Hold: {hold_desc}")
+            if incoming_sources:
+                for source_layer_name, source_key in switch_sources:
+                    switch_key = (source_layer_name, source_key)
+                    if switch_key not in seen_holds:
+                        seen_holds.add(switch_key)
+                        switch_switches.append(
+                            "<li><code>"
+                            + html.escape(source_key)
+                            + "</code> from <strong>"
+                            + html.escape(source_layer_name)
+                            + "</strong> switches the default layer to this</li>"
+                        )
+                if hold_sources:
+                    hold_desc = ", ".join(
+                        f"{source_key} ({source_layer_name})"
+                        for source_layer_name, source_key in hold_sources
+                    )
+                    attrs.append(f'data-hold-keys="{html.escape(hold_desc)}"')
+                    title_parts.append(f"Hold: {hold_desc}")
             if title_parts:
                 attrs.append(f'title="{html.escape(" | ".join(title_parts))}"')
             attr_str = " ".join(attrs)
@@ -488,6 +562,8 @@ def build_html(layers: list[dict], title: str) -> str:
         hold_switches_html = "<p>No dedicated hold keys found for this layer.</p>"
         if hold_switches:
             hold_switches_html = "<ul>" + "".join(hold_switches) + "</ul>"
+        if switch_switches:
+            hold_switches_html += "<ul>" + "".join(switch_switches) + "</ul>"
         hidden_class = " active" if i == 0 else ""
         layer_sections.append(
             f'<section class="layer{hidden_class}" id="layer-{i}"><h2>{html.escape(layer["name"])}</h2>'
@@ -536,8 +612,12 @@ def build_html(layers: list[dict], title: str) -> str:
       overflow: hidden;
     }}
     .key.transparent-key {{
-      background: #171717;
-      border-color: #2f2f2f;
+      background: #3d3d3d;
+      border-color: #666;
+    }}
+    .key .hold-mod {{
+      font-weight: bold;
+      color: #7ec8ff;
     }}
     .key.layer-key {{
       background: #4a2d0b;
@@ -638,6 +718,7 @@ def main() -> None:
         raise SystemExit("Could not find any keyboard.json to map physical key positions.")
 
     layer_macro_targets = parse_layer_key_macros(keymap_source)
+    layer_names = {name for name, _, _ in parsed_layers}
     layers = []
     for layer_name, layout_name, body in parsed_layers:
         keys = split_keys(body)
@@ -651,11 +732,10 @@ def main() -> None:
         key_targets: dict[str, str] = {}
         targets_by_index: list[str | None] = []
         for key in keys:
-            layer_target = layer_target_for_key(key, layer_macro_targets)
+            layer_target = layer_target_for_key(key, layer_macro_targets, layer_names)
             if layer_target:
-                normalized_target = normalize_layer_name(layer_target)
-                key_targets[key] = normalized_target
-                targets_by_index.append(normalized_target)
+                key_targets[key] = layer_target
+                targets_by_index.append(layer_target)
             else:
                 targets_by_index.append(None)
         layers.append(

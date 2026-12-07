@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include QMK_KEYBOARD_H
+#include "keymap_spanish.h"
 #if __has_include("keymap.h")
 #    include "keymap.h"
 #endif
@@ -13,7 +14,7 @@ enum layer_names {
     _SYMBOL = 3,
     _FUNCTION = 4,
     _NUMBERS = 5,
-    _ALWAYS = 6
+    _OS = 6
 };
 
 #define MO_SYM _SYMBOL
@@ -21,7 +22,7 @@ enum layer_names {
 #define MO_NUM _NUMBERS
 #define MO_MICE _MOUSE
 #define MO_PAGE _PAGE
-#define MO_ALWAYS _ALWAYS
+#define MO_OS _OS
 
 /* THIS FILE WAS GENERATED!
  *
@@ -32,32 +33,32 @@ enum layer_names {
 // clang-format off
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [_BASE] = LAYOUT_split_3x5_2(
-        KC_Q,         KC_W,          KC_E,          LT(MO_MICE, KC_R),      KC_T,          KC_Y,         KC_U,             KC_I,          KC_O,          LT(MO_PAGE, KC_P),
+        KC_Q,         KC_W,          KC_E,          LT(MO_MICE, KC_R),      KC_T,          KC_Y,         KC_U,             KC_I,          LT(MO_OS, KC_O),          LT(MO_PAGE, KC_P),
         LSFT_T(KC_A), LT(MO_SYM, KC_S), KC_D,       LT(MO_FUN, KC_F),        KC_G,          KC_H,         KC_J,             KC_K,          KC_L,          LSFT_T(KC_SCLN),
-        KC_Z,         LCTL_T(KC_X),  LALT_T(KC_C),  KC_V,                    KC_B,          LT(MO_NUM, KC_N), KC_M,       LALT_T(KC_COMM), LCTL_T(KC_DOT), KC_SLSH,
-                                                 KC_P0,         KC_BSPC,       LT(MO_ALWAYS, KC_SPC), KC_P1
+        KC_Z,         LCTL_T(KC_X),  LALT_T(KC_C),  KC_V,                    KC_B,          LT(MO_NUM, KC_N), KC_M,       LALT_T(KC_COMM), LCTL_T(KC_DOT), ES_MINS,
+                                                 KC_ESC, KC_BSPC,     KC_SPC,        KC_ENT
     ),
     [_MOUSE] = LAYOUT_split_3x5_2(
         KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_NO,       KC_TRNS,       KC_TRNS,      MS_BTN1,       MS_WHLU,       MS_BTN2,       KC_TRNS,
-        KC_TRNS,      MS_BTN2,       KC_TRNS,         MS_BTN1,       KC_TRNS,       KC_TRNS,      MS_LEFT,       MS_DOWN,       MS_UP,         MS_RGHT,
+        KC_TRNS,      MS_BTN2,       MS_BTN1,         KC_TRNS,       KC_TRNS,       KC_TRNS,      MS_LEFT,       MS_DOWN,       MS_UP,         MS_RGHT,
         KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS,      MS_WHLL,       MS_WHLD,       MS_WHLR,       KC_TRNS,
                                                  KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS
     ),
     [_PAGE] = LAYOUT_split_3x5_2(
-        KC_TRNS,      KC_TRNS,       KC_PGUP,       KC_TRNS,       KC_TRNS,       KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_NO,
-        KC_LEFT,      KC_UP,         KC_DOWN,       KC_RGHT,       KC_TRNS,       KC_TRNS,      KC_LGUI,       KC_NO,         LCTL(KC_LALT), LCA(KC_LSFT),
+        KC_TRNS,      KC_TRNS,       KC_PGUP,       KC_TRNS,       KC_TRNS,       KC_TRNS,      LCA(KC_LSFT),       KC_TRNS,       KC_TRNS,       KC_NO,
+        KC_LEFT,      KC_UP,         KC_DOWN,       KC_RGHT,       KC_TRNS,       KC_TRNS,      KC_LGUI,       KC_TRNS,         LCTL(KC_LALT), KC_TRNS,
         KC_TRNS,      KC_HOME,       KC_PGDN,       KC_END,        KC_TRNS,       KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS,
-                                                 KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS
+                                                 KC_TRNS,       KC_TRNS,       LALT(KC_TAB), KC_TRNS
     ),
     [_SYMBOL] = LAYOUT_split_3x5_2(
-        KC_EXLM,      KC_AT,         KC_HASH,       KC_DLR,        KC_PERC,       KC_CIRC,      KC_AMPR,       KC_ASTR,       KC_LPRN,       KC_RPRN,
-        KC_COLN,      KC_NO,         KC_LCBR,       KC_RCBR,       KC_PIPE,       KC_UNDS,      KC_MINS,       KC_EQL,        KC_PLUS,       KC_BSLS,
-        KC_LT,        KC_GT,         KC_LBRC,       KC_RBRC,       KC_TILD,       KC_GRV,       KC_QUOT,       KC_DQUO,       KC_SLSH,       KC_TRNS,
+        ES_EXLM,      ES_CIRC,       ES_HASH,       ES_DLR,        ES_PERC,       ES_AT,        ES_AMPR,       ES_ASTR,       ES_LPRN,       ES_RPRN,
+        ES_COLN,      KC_NO,         ES_LCBR,       ES_RCBR,       ES_PIPE,       ES_UNDS,      ES_MINS,       ES_EQL,        ES_PLUS,       ES_BSLS,
+        ES_LABK,      ES_GRV,        ES_LBRC,       ES_RBRC,       ES_TILD,       ES_RABK,      ES_ACUT,       ES_DIAE,       ES_SLSH,       ES_QUES,
                                                  KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS
     ),
     [_FUNCTION] = LAYOUT_split_3x5_2(
         KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS,      KC_F7,         KC_F8,         KC_F9,         KC_F10,
-        KC_TRNS,      KC_TRNS,       LCTL(KC_LALT), KC_NO,         KC_TRNS,       KC_TRNS,      KC_F4,         KC_F5,         KC_F6,         KC_F11,
+        KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_NO,         LCTL(KC_LALT), KC_TRNS,      KC_F4,         KC_F5,         KC_F6,         KC_F11,
         KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS,      KC_F1,         KC_F2,         KC_F3,         KC_F12,
                                                  KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS
     ),
@@ -67,14 +68,22 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         KC_PAST,      KC_4,          KC_5,          KC_6,          KC_PEQL,       KC_NO,        KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS,
                                                  KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_TRNS
     ),
-    [_ALWAYS] = LAYOUT_split_3x5_2(
-        KC_TRNS,      KC_TRNS,       KC_COLN,       KC_ESC,        KC_TRNS,       KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_DEL,
-        KC_TRNS,      KC_PERC,       KC_SLSH,       KC_ENT,        KC_TRNS,       DF(_MOUSE),   KC_LGUI,       KC_TRNS,       KC_TRNS,       KC_TRNS,
-        KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_EXLM,       KC_TRNS,       DF(_BASE),    KC_TRNS,       RALT_T(KC_COMM), RCTL_T(KC_DOT), QK_BOOT,
-                                                 KC_TRNS,       KC_TAB,        KC_NO,         KC_TRNS
+    [_OS] = LAYOUT_split_3x5_2(
+        KC_TRNS,      KC_CAPS,       KC_COLN,       KC_ESC,        ES_IQUE,       KC_TRNS,      KC_TRNS,       KC_TRNS,       KC_TRNS,       KC_DEL,
+        KC_TRNS,      KC_PERC,       ES_MINS,       KC_ENT,        KC_TRNS,       KC_TRNS,      KC_LGUI,       KC_TRNS,       KC_TRNS,       KC_TRNS,
+        KC_TRNS,      KC_TRNS,       ES_SCLN,       KC_EXLM,       ES_IEXL,       KC_TRNS,      KC_TRNS,       RALT_T(KC_COMM), RCTL_T(KC_DOT), QK_BOOT,
+                                                 DF(_MOUSE),    KC_TAB,        KC_TRNS,         DF(_BASE)
     )
 };
 // clang-format on
+
+void housekeeping_task_user(void) {
+    if (host_keyboard_led_state().caps_lock) {
+        rgblight_setrgb(RGB_GREEN);
+    } else {
+        rgblight_setrgb(RGB_OFF);
+    }
+}
 
 #ifdef OTHER_KEYMAP_C
 #    include OTHER_KEYMAP_C
