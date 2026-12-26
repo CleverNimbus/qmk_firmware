@@ -273,6 +273,7 @@ KEYCODE_LABELS = {
     "COLN": ":",
     "COMM": ",",
     "DEL": "Delete",
+    "PDOT": "Numpad .",
     "DLR": "$",
     "DOT": ".",
     "DOWN": "Down",
