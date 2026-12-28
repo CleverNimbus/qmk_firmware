@@ -6,7 +6,7 @@
     "diode_direction": "COL2ROW",
     "matrix_pins": {
         "cols": [
-            "GP14", "GP15", "GP26", "GP27", "GP28"
+            "GP15", "GP26", "GP27", "GP28", "GP29"
         ],
         "rows": [
             "GP0", "GP1", "GP2", "GP3",
@@ -16,7 +16,8 @@
     "features": {
         "bootmagic": true,
         "extrakey": true,
-        "nkro": true
+        "nkro": true,
+        "oled": true
     },
     "layouts": {
         "LAYOUT_split_3x5_2": {
